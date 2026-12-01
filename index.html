@@ -57,10 +57,64 @@
     font-size: 12px;
     min-height: 16px;
   }
+
+  .layer-toggle-panel {
+    background: #fff;
+    border-radius: 4px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-family: inherit;
+  }
+
+  .layer-toggle-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    background: #fff;
+    border: 1px solid #ccc;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 13px;
+    color: #333;
+    white-space: nowrap;
+  }
+
+  .layer-toggle-btn:hover {
+    background: #f4f4f4;
+  }
+
+  .layer-toggle-btn .swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .layer-toggle-btn.active {
+    border-color: #0079c1;
+    background: #e6f2fa;
+    color: #0079c1;
+    font-weight: 600;
+  }
 </style>
 </head>
 <body>
 <div id="viewDiv"></div>
+
+<div id="layerTogglePanel" class="layer-toggle-panel">
+  <button type="button" id="toggleFieldsBtn" class="layer-toggle-btn active">
+    <span class="swatch" style="background: rgb(95, 222, 0);"></span>
+    Fields
+  </button>
+  <button type="button" id="toggleBoundaryBtn" class="layer-toggle-btn active">
+    <span class="swatch" style="background: rgb(255, 0, 0);"></span>
+    Boundary
+  </button>
+</div>
 
 <script>
   // ---------------------------------------------------------------------
@@ -68,6 +122,7 @@
   // ---------------------------------------------------------------------
   const CONFIG = {
     geojsonUrl: "https://raw.githubusercontent.com/Link0923/Fields/main/Fields_of_Interest.geojson",
+    boundaryUrl: "https://raw.githubusercontent.com/Link0923/Fields/main/Cochiti_Boundary.geojson",
     sheetCsvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vS-aRc5AXTNfxjoCUGR_5uS9O_O0hncjqCyIAX7DPeWNKkSQuFw0OwvWWyWZICH-Mh6TWcjlxjwLKeX/pub?gid=0&single=true&output=csv",
 
     // REQUIRED: paste the Web App URL produced after deploying the Google Apps
@@ -84,7 +139,10 @@
 
     // Fields with a matching "Identification" entry already in the sheet
     yellowFill: [255, 221, 0, 0.6],
-    yellowOutline: [184, 134, 11, 1]
+    yellowOutline: [184, 134, 11, 1],
+
+    // Cochiti Boundary: outline only, no fill
+    boundaryOutline: [255, 0, 0, 1]
   };
 
   require([
@@ -258,6 +316,23 @@
     });
 
     // -------------------------------------------------------------------
+    // Cochiti Boundary layer: outline only, no popup
+    // -------------------------------------------------------------------
+    const boundaryLayer = new GeoJSONLayer({
+      url: CONFIG.boundaryUrl,
+      title: "Cochiti Boundary",
+      renderer: {
+        type: "simple",
+        symbol: new SimpleFillSymbol({
+          color: [255, 0, 0, 0],
+          outline: new SimpleLineSymbol({ color: CONFIG.boundaryOutline, width: 2 })
+        })
+      },
+      popupEnabled: false,
+      popupTemplate: null
+    });
+
+    // -------------------------------------------------------------------
     // CSV parsing (handles quoted fields containing commas/newlines)
     // -------------------------------------------------------------------
     function parseCsv(text) {
@@ -326,7 +401,7 @@
     // -------------------------------------------------------------------
     const map = new Map({
       basemap: imageryBasemap,
-      layers: [fieldsLayer]
+      layers: [boundaryLayer, fieldsLayer]
     });
 
     const view = new MapView({
@@ -335,6 +410,19 @@
       center: CONFIG.center,
       zoom: CONFIG.zoom
     });
+
+    view.ui.add("layerTogglePanel", "top-right");
+
+    function wireToggleButton(buttonId, layer) {
+      const button = document.getElementById(buttonId);
+      button.addEventListener("click", function () {
+        layer.visible = !layer.visible;
+        button.classList.toggle("active", layer.visible);
+      });
+    }
+
+    wireToggleButton("toggleFieldsBtn", fieldsLayer);
+    wireToggleButton("toggleBoundaryBtn", boundaryLayer);
 
     view.when(function () {
       loadSubmittedIdentifications().then(refreshRenderer);
